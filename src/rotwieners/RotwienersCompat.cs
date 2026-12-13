@@ -108,7 +108,9 @@ namespace H3MP.Rotwieners
         {
             get
             {
-                if (!Active) return true;
+                if (!Connected) return true;
+                // While H3MP is still working out who is in the scene, do not spawn anything
+                if (GameManager.sceneLoading) return false;
                 for (int i = 0; i < GameManager.playersPresent.Count; ++i)
                 {
                     if (GameManager.playersPresent[i] < GameManager.ID) return false;

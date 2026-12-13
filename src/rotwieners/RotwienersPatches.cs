@@ -16,7 +16,10 @@ namespace H3MP.Rotwieners
             typeof(FlagSavePatches),
             typeof(SessionTracker),
             typeof(MasterOnlySpawnLoops),
+            typeof(OneShotSpawnLoops),
             typeof(LocalNPCSpawns),
+            typeof(MarkLocalNPCs),
+            typeof(SkipLocalObjects),
             typeof(SpawnZonePatches),
             typeof(TendrilNoduleDestroyedPatch),
             typeof(NestNoduleDestroyedPatch),
@@ -121,8 +124,6 @@ namespace H3MP.Rotwieners
         {
             Type t = typeof(ZosigSpawnManager);
             yield return AccessTools.Method(t, "ZosigSpawnLoop");
-            yield return AccessTools.Method(t, "TurretSpawnLoop");
-            yield return AccessTools.Method(t, "SpawnFromTableLoop");
             yield return AccessTools.Method(t, "TestEnemySpawnLoop");
         }
 
@@ -133,12 +134,85 @@ namespace H3MP.Rotwieners
     }
 
     /// <summary>
+    /// Turrets and loot tables spawn once. When someone else is master, mark them as spawned on our side too
+    /// (the master's copies reach us through H3MP), so a later master handover does not spawn everything again.
+    /// </summary>
+    [HarmonyPatch(typeof(ZosigSpawnManager))]
+    internal static class OneShotSpawnLoops
+    {
+        private static readonly AccessTools.FieldRef<ZosigSpawnManager, List<ZosigTurretSpawn>> turrets =
+            AccessTools.FieldRefAccess<ZosigSpawnManager, List<ZosigTurretSpawn>>("m_zosigTurrets");
+        private static readonly AccessTools.FieldRef<ZosigSpawnManager, int> turretIndex =
+            AccessTools.FieldRefAccess<ZosigSpawnManager, int>("m_zosigTurretSpawnIndex");
+        private static readonly AccessTools.FieldRef<ZosigTurretSpawn, bool> turretSpawned =
+            AccessTools.FieldRefAccess<ZosigTurretSpawn, bool>("m_hasSpawned");
+
+        private static readonly AccessTools.FieldRef<ZosigSpawnManager, List<ZosigSpawnFromTable>> tables =
+            AccessTools.FieldRefAccess<ZosigSpawnManager, List<ZosigSpawnFromTable>>("m_spawnsFromTable");
+        private static readonly AccessTools.FieldRef<ZosigSpawnManager, int> tableIndex =
+            AccessTools.FieldRefAccess<ZosigSpawnManager, int>("m_spawnFromTableCheckIndex");
+        private static readonly AccessTools.FieldRef<ZosigSpawnFromTable, bool> tableSpawned =
+            AccessTools.FieldRefAccess<ZosigSpawnFromTable, bool>("m_hasSpawned");
+
+        [HarmonyPatch("TurretSpawnLoop")]
+        [HarmonyPrefix]
+        private static bool TurretPrefix(ZosigSpawnManager __instance)
+        {
+            if (RotwienersCompat.IsMaster) return true;
+            List<ZosigTurretSpawn> list = turrets(__instance);
+            if (list.Count == 0) return false;
+            int i = turretIndex(__instance) + 1;
+            if (i >= list.Count) i = 0;
+            turretIndex(__instance) = i;
+            if (list[i] != null) turretSpawned(list[i]) = true;
+            return false;
+        }
+
+        [HarmonyPatch("SpawnFromTableLoop")]
+        [HarmonyPrefix]
+        private static bool TablePrefix(ZosigSpawnManager __instance)
+        {
+            if (RotwienersCompat.IsMaster) return true;
+            List<ZosigSpawnFromTable> list = tables(__instance);
+            if (list.Count == 0) return false;
+            int i = tableIndex(__instance) + 1;
+            if (i >= list.Count) i = 0;
+            tableIndex(__instance) = i;
+            ZosigSpawnFromTable s = list[i];
+            if (s != null && !tableSpawned(s) && WouldSpawn(s))
+            {
+                tableSpawned(s) = true;
+            }
+            return false;
+        }
+
+        // Same conditions as ZosigSpawnFromTable.SpawnKernel
+        private static bool WouldSpawn(ZosigSpawnFromTable s)
+        {
+            ZosigFlagManager f = s.F != null ? s.F : (GM.ZMaster != null ? GM.ZMaster.FlagM : null);
+            if (f == null) return false;
+            if (s.HasBlockingFlag && f.GetFlagValue(s.BlockingFlag) > 0) return false;
+            if (s.NeedsFlag && s.FlagNeedsEquality && f.GetFlagValue(s.FlagNeeded) != s.FlagNeededValue) return false;
+            if (s.NeedsFlag && !s.FlagNeedsEquality && f.GetFlagValue(s.FlagNeeded) < s.FlagNeededValue) return false;
+            return true;
+        }
+    }
+
+    /// <summary>Marks objects that must never be tracked by H3MP (they exist separately on every client)</summary>
+    public class RotwienersLocalObject : MonoBehaviour
+    {
+    }
+
+    /// <summary>
     /// Quest NPCs: every client spawns its own, untracked by H3MP, so dialogue works for everybody
     /// and the NPC is not duplicated.
     /// </summary>
     [HarmonyPatch]
     internal static class LocalNPCSpawns
     {
+        // > 0 while an NPC spawn method runs
+        internal static int depth;
+
         private static IEnumerable<MethodBase> TargetMethods()
         {
             yield return AccessTools.Method(typeof(ZosigSpawnManager), "NPCSpawnLoop");
@@ -147,14 +221,58 @@ namespace H3MP.Rotwieners
 
         private static void Prefix(out bool __state)
         {
+            ++depth;
             __state = RotwienersCompat.Connected;
             if (__state) ++Mod.skipAllInstantiates;
         }
 
         private static Exception Finalizer(Exception __exception, bool __state)
         {
+            --depth;
             if (__state) --Mod.skipAllInstantiates;
             return __exception;
+        }
+    }
+
+    [HarmonyPatch(typeof(ZosigSpawnManager), "SpawnEnemySosig")]
+    internal static class MarkLocalNPCs
+    {
+        private static void Postfix(Sosig __result)
+        {
+            if (LocalNPCSpawns.depth > 0 && __result != null && __result.GetComponent<RotwienersLocalObject>() == null)
+            {
+                __result.gameObject.AddComponent<RotwienersLocalObject>();
+            }
+        }
+    }
+
+    /// <summary>
+    /// H3MP tracks everything it finds in the scene when a player arrives or starts hosting.
+    /// Keep local NPCs (and the weapons they hold) out of that.
+    /// </summary>
+    [HarmonyPatch(typeof(GameManager), "SyncTrackedObjects", new Type[] { typeof(Transform), typeof(bool), typeof(H3MP.Tracking.TrackedObjectData) })]
+    internal static class SkipLocalObjects
+    {
+        private static bool Prefix(Transform root)
+        {
+            return root == null || !IsLocal(root);
+        }
+
+        private static bool IsMarked(Sosig s)
+        {
+            return s != null && s.GetComponent<RotwienersLocalObject>() != null;
+        }
+
+        internal static bool IsLocal(Transform root)
+        {
+            if (root.GetComponent<RotwienersLocalObject>() != null) return true;
+            SosigWeapon w = root.GetComponent<SosigWeapon>();
+            if (w == null)
+            {
+                SosigWeaponPlayerInterface pi = root.GetComponent<SosigWeaponPlayerInterface>();
+                if (pi != null) w = pi.W;
+            }
+            return w != null && (IsMarked(w.SosigHoldingThis) || IsMarked(w.SosigWithInventory));
         }
     }
 
