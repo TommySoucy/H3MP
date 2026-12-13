@@ -93,16 +93,18 @@ The default port of 7861 can be used safely (Unless you already have something r
 
 To start the server, in the wristmenu, press H3MP->Host
 
+## Rotwieners
+
+Rotwieners mode is supported experimentally: one player spawns the enemies for everyone, quest progress is shared, and nests, destroyables and jammers are synced. See [ROTWIENERS.md](ROTWIENERS.md) for details, config and known limitations.
+
 ## Incompatibilities
 
 - Freemeat mode and entities
 - Meat fortress mode
-- Rotweiners mode
 - Anything not sandbox or TNH will most probably not work
 
 ## Upcoming support
 
 - Escape from Meatov
 - Meat fortress mode
-- Rotweiners mode
 - Freemeat mode and entities
