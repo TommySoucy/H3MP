@@ -288,6 +288,8 @@ namespace H3MP
         {
             Logger.LogInfo("H3MP Started");
 
+            SosigDeathPrediction.Bind(Config);
+
             modInstance = this;
 
             Init();

@@ -2967,6 +2967,9 @@ namespace H3MP.Patches
                             break;
                         }
                     }
+                    // Also run the damage locally so a lethal hit kills the sosig right away for the shooter
+                    // (the controller stays authoritative for everything else, see SosigDeathPrediction)
+                    SosigDeathPrediction.Predict(__instance, d, trackedSosig);
                     return false;
                 }
             }
