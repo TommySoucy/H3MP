@@ -111,6 +111,9 @@
     <Compile Include="src\patches\InteractionPatches.cs" />
     <Compile Include="src\patches\PatchController.cs" />
     <Compile Include="src\patches\TNHPatches.cs" />
+    <Compile Include="src\rotwieners\RotwienersCompat.cs" />
+    <Compile Include="src\rotwieners\RotwienersPatches.cs" />
+    <Compile Include="src\rotwieners\RWWorld.cs" />
     <None Include="src\tracking\TrackedTemplate.cs" />
     <None Include="src\tracking\TrackedTemplateData.cs" />
   </ItemGroup>
