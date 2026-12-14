@@ -93,6 +93,12 @@ The default port of 7861 can be used safely (Unless you already have something r
 
 To start the server, in the wristmenu, press H3MP->Host
 
+## Sosig damage prediction
+
+When you hit a sosig that another player controls, the hit is sent to that player and the result comes back over the network, so for the shooter the sosig keeps moving for a full round trip before it dies. With damage prediction the hit is still sent to the controller, but it is also processed locally with the game's own damage code, so a lethal hit kills the sosig immediately for the shooter and the existing SosigDies message makes it die for everyone else. The controller stays authoritative for everything else (bleeding, severed joints, AI).
+
+Setting: `[Sosigs] PredictDamage` in `BepInEx/config/VIP.TommySoucy.H3MP.cfg` (default `true`).
+
 ## Incompatibilities
 
 - Freemeat mode and entities
