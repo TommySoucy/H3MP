@@ -4812,22 +4812,28 @@ namespace H3MP.Patches
             --SosigPatch.sosigSetBodyStateSkip;
         }
 
-        static void LinkSeverPrefix(ref SosigLink __instance, Damage.DamageClass damClass, bool isPullApart)
+        static bool LinkSeverPrefix(ref SosigLink __instance, Damage.DamageClass damClass, bool isPullApart)
         {
             ++SosigPatch.sosigDiesSkip;
             ++SosigHandDropPatch.skip;
             ++SosigSlotDetachPatch.skip;
             ++SosigPatch.sosigSetBodyStateSkip;
 
+            // Predicted local damage must not sever joints, the controller's result will do that
+            if (SosigDeathPrediction.Predicting)
+            {
+                return false;
+            }
+
             if (sosigLinkSeverSkip > 0)
             {
-                return;
+                return true;
             }
 
             // Skip if not connected
             if (Mod.managerObject == null)
             {
-                return;
+                return true;
             }
 
             TrackedSosig trackedSosig = GameManager.trackedSosigBySosig.ContainsKey(__instance.S) ? GameManager.trackedSosigBySosig[__instance.S] : __instance.S.GetComponent<TrackedSosig>();
@@ -4862,6 +4868,7 @@ namespace H3MP.Patches
                     }
                 }
             }
+            return true;
         }
 
         static void LinkSeverPostfix()

@@ -24,6 +24,8 @@ namespace H3MP.Tracking
         public float[] previousLinkIntegrity;
         public float[] linkIntegrity;
         public float previousMustard;
+        // Time.time of the last locally predicted damage (see SosigDeathPrediction)
+        public float lastPredictedDamageTime = -100f;
         public float mustard;
         public SosigConfigTemplate configTemplate;
         public List<List<string>> wearables;
@@ -1107,7 +1109,7 @@ namespace H3MP.Tracking
                     {
                         if (previousLinkIntegrity[i] != linkIntegrity[i])
                         {
-                            physicalSosig.physicalSosig.Links[i].m_integrity = linkIntegrity[i];
+                            physicalSosig.physicalSosig.Links[i].m_integrity = SosigDeathPrediction.ReceivedIntegrity(this, physicalSosig.physicalSosig.Links[i], linkIntegrity[i]);
                             physicalSosig.physicalSosig.UpdateRendererOnLink(i);
                         }
                     }
@@ -1297,7 +1299,7 @@ namespace H3MP.Tracking
                     {
                         if (previousLinkIntegrity[i] != linkIntegrity[i])
                         {
-                            physicalSosig.physicalSosig.Links[i].m_integrity = linkIntegrity[i];
+                            physicalSosig.physicalSosig.Links[i].m_integrity = SosigDeathPrediction.ReceivedIntegrity(this, physicalSosig.physicalSosig.Links[i], linkIntegrity[i]);
                             physicalSosig.physicalSosig.UpdateRendererOnLink(i);
                         }
                     }

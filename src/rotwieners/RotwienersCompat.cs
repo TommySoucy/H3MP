@@ -59,6 +59,7 @@ namespace H3MP.Rotwieners
                 "If true, your Rotwieners save file is updated while playing with others (it then contains the shared progress). " +
                 "Set to false to keep your own save untouched while connected to other players.");
             CfgVerbose = config.Bind("Rotwieners", "VerboseLogging", false, "Log every synced Rotwieners flag/event.");
+            H3MP.Patches.SosigDeathPrediction.Bind(config);
 
             Mod.GenericCustomPacketReceived += OnGenericPacket;
             RotwienersPatches.DoPatching(harmony);

@@ -12,3 +12,7 @@ Config (file `BepInEx/config/VIP.TommySoucy.H3MP.Rotwieners.cfg`, section `Rotwi
 - **VerboseLogging** (default false): log every synced flag and event.
 
 Known limitations: damage to nest nodules before they are destroyed, crates and herb plants are not synced (each player can loot their own copy); the ending sequence runs locally.
+
+## Sosig damage prediction (all game modes)
+
+When you hit a sosig that another player controls (in Rotwieners: all enemies spawned by the host), H3MP forwards the hit to that player and waits for the result. With **PredictDamage** (section `Sosigs` in the same config file, default true) the hit is also processed locally with the game's own damage code, so a lethal hit kills the sosig immediately for the shooter and the death is sent to everyone. The controller stays authoritative for everything else (bleeding, severed joints, AI). Uses existing H3MP messages only.
